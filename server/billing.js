@@ -135,6 +135,8 @@ function sanitizeCheckoutRedirectUrl(redirectUrl) {
     const allowedOrigins = new Set(
       [
         process.env.FRONTEND_URL || "https://skemat.online",
+        "https://skemat.online",
+        "https://www.skemat.online",
         ...(process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(",") : []),
       ]
         .map((s) => s.trim())
@@ -238,12 +240,11 @@ export async function createCheckoutSession({ user, planId, interval = "monthly"
   const apiKey = process.env.WHOP_API_KEY;
   const companyId = process.env.WHOP_COMPANY_ID || "";
 
-  // Option A: Whop API v1 Checkout Configuration (attaches user_id metadata reliably for webhooks)
+  // Option A: Whop API v1 Checkout Configuration (attaches user_id metadata & redirect_url cleanly)
   if (apiKey && whopPlanId) {
-    const basePayload = {
+    const payload = {
       mode: "payment",
-      plan_id: whopPlanId,
-      redirect_url: returnUrl,
+      variant_id: whopPlanId,
       metadata: {
         user_id: user?.id || "",
         email: user?.email || "",
@@ -251,46 +252,22 @@ export async function createCheckoutSession({ user, planId, interval = "monthly"
         interval,
       },
     };
-    if (companyId) {
-      basePayload.company_id = companyId;
+    if (returnUrl.startsWith("https://")) {
+      payload.redirect_url = returnUrl;
     }
 
     try {
-      let resp = await fetch(`${WHOP_API_BASE}/checkout_configurations`, {
+      const resp = await fetch(`${WHOP_API_BASE}/checkout_configurations`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
         },
         signal: AbortSignal.timeout(12000),
-        body: JSON.stringify(basePayload),
+        body: JSON.stringify(payload),
       });
 
-      let data = await resp.json().catch(() => ({}));
-
-      // Fallback for newer Whop API revisions using variant_id/account_id
-      if (!resp.ok && resp.status === 400) {
-        const errText = JSON.stringify(data).toLowerCase();
-        if (errText.includes("variant_id") || errText.includes("account_id")) {
-          const v2Payload = {
-            mode: "payment",
-            variant_id: whopPlanId,
-            redirect_url: returnUrl,
-            metadata: basePayload.metadata,
-          };
-          if (companyId) v2Payload.account_id = companyId;
-          resp = await fetch(`${WHOP_API_BASE}/checkout_configurations`, {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${apiKey}`,
-              "Content-Type": "application/json",
-            },
-            signal: AbortSignal.timeout(12000),
-            body: JSON.stringify(v2Payload),
-          });
-          data = await resp.json().catch(() => ({}));
-        }
-      }
+      const data = await resp.json().catch(() => ({}));
 
       if (!resp.ok) {
         const errorDetail = data?.error?.message || data?.message || JSON.stringify(data);
