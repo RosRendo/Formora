@@ -49,10 +49,36 @@ export default function Billing() {
 
   useEffect(() => {
     const isSuccess = searchParams.get("checkout") === "success";
-    fetchBillingData(isSuccess);
-    if (isSuccess) {
-      toast.success("Checkout completed. Subscription verified.");
-    }
+    let retryTimer = null;
+    (async () => {
+      try {
+        setLoading(true);
+        const [plansRes, subRes] = await Promise.all([
+          http.get("/billing/plans"),
+          http.get(`/billing/subscription${isSuccess ? "?sync=true" : ""}`),
+        ]);
+        setPlans(plansRes.data.plans || {});
+        if (plansRes.data.active_provider) {
+          setProvider(plansRes.data.active_provider);
+        }
+        setSubData(subRes.data || null);
+        if (isSuccess) {
+          if (subRes.data?.plan && subRes.data.plan !== "free") {
+            toast.success(`Checkout completed. ${subRes.data.plan_name} plan is active.`);
+          } else {
+            toast.info("Payment received — confirming your subscription with Whop...");
+            retryTimer = window.setTimeout(() => fetchBillingData(true), 2500);
+          }
+        }
+      } catch {
+        toast.error("Failed to load subscription information");
+      } finally {
+        setLoading(false);
+      }
+    })();
+    return () => {
+      if (retryTimer) window.clearTimeout(retryTimer);
+    };
   }, []);
 
   const handleCheckout = async (planKey) => {
@@ -475,7 +501,19 @@ export default function Billing() {
                   <div className="font-medium">
                     ${(tx.amount / 100).toFixed(2)} {tx.currency}
                   </div>
-                  <span className="text-[10px] uppercase text-muted-foreground">{tx.status}</span>
+                  <div className="flex items-center justify-end gap-2">
+                    <span className="text-[10px] uppercase text-muted-foreground">{tx.status}</span>
+                    {tx.receipt_url && (
+                      <a
+                        href={tx.receipt_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[10px] underline text-foreground hover:opacity-75"
+                      >
+                        Receipt
+                      </a>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}

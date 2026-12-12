@@ -71,8 +71,8 @@ export const PLANS = {
     ],
     get whop_plan_ids() {
       return {
-        monthly: process.env.WHOP_PRO_MONTHLY_PLAN_ID || "",
-        yearly: process.env.WHOP_PRO_YEARLY_PLAN_ID || "",
+        monthly: normalizeWhopPlanId(process.env.WHOP_PRO_MONTHLY_PLAN_ID || process.env.WHOP_PRO_MONTHLY_URL),
+        yearly: normalizeWhopPlanId(process.env.WHOP_PRO_YEARLY_PLAN_ID || process.env.WHOP_PRO_YEARLY_URL),
       };
     },
     get whop_checkout_urls() {
@@ -106,8 +106,8 @@ export const PLANS = {
     ],
     get whop_plan_ids() {
       return {
-        monthly: process.env.WHOP_TEAM_MONTHLY_PLAN_ID || "",
-        yearly: process.env.WHOP_TEAM_YEARLY_PLAN_ID || "",
+        monthly: normalizeWhopPlanId(process.env.WHOP_TEAM_MONTHLY_PLAN_ID || process.env.WHOP_TEAM_MONTHLY_URL),
+        yearly: normalizeWhopPlanId(process.env.WHOP_TEAM_YEARLY_PLAN_ID || process.env.WHOP_TEAM_YEARLY_URL),
       };
     },
     get whop_checkout_urls() {
@@ -118,6 +118,14 @@ export const PLANS = {
     },
   },
 };
+
+function normalizeWhopPlanId(raw) {
+  const val = String(raw || "").trim();
+  if (!val) return "";
+  // Allow users to paste either `plan_xxx` or a full `https://whop.com/checkout/plan_xxx` link
+  const match = val.match(/(plan_[a-zA-Z0-9_-]+)/);
+  return match ? match[1] : val;
+}
 
 function sanitizeCheckoutRedirectUrl(redirectUrl) {
   const defaultReturn = `${(process.env.FRONTEND_URL || "https://skemat.online").replace(/\/$/, "")}/billing?checkout=success`;
@@ -165,10 +173,10 @@ export function resolvePlanFromWhopPayload(data = {}, metadata = {}) {
     "";
 
   const planMap = [
-    { id: process.env.WHOP_PRO_MONTHLY_PLAN_ID, plan: "pro", interval: "monthly" },
-    { id: process.env.WHOP_PRO_YEARLY_PLAN_ID, plan: "pro", interval: "yearly" },
-    { id: process.env.WHOP_TEAM_MONTHLY_PLAN_ID, plan: "team", interval: "monthly" },
-    { id: process.env.WHOP_TEAM_YEARLY_PLAN_ID, plan: "team", interval: "yearly" },
+    { id: normalizeWhopPlanId(process.env.WHOP_PRO_MONTHLY_PLAN_ID || process.env.WHOP_PRO_MONTHLY_URL), plan: "pro", interval: "monthly" },
+    { id: normalizeWhopPlanId(process.env.WHOP_PRO_YEARLY_PLAN_ID || process.env.WHOP_PRO_YEARLY_URL), plan: "pro", interval: "yearly" },
+    { id: normalizeWhopPlanId(process.env.WHOP_TEAM_MONTHLY_PLAN_ID || process.env.WHOP_TEAM_MONTHLY_URL), plan: "team", interval: "monthly" },
+    { id: normalizeWhopPlanId(process.env.WHOP_TEAM_YEARLY_PLAN_ID || process.env.WHOP_TEAM_YEARLY_URL), plan: "team", interval: "yearly" },
   ];
 
   if (whopPlanId) {
@@ -325,6 +333,10 @@ export async function createCheckoutSession({ user, planId, interval = "monthly"
 
   const planVarName = `WHOP_${planId.toUpperCase()}_${interval.toUpperCase()}_PLAN_ID`;
   const urlVarName = `WHOP_${planId.toUpperCase()}_${interval.toUpperCase()}_URL`;
+  console.error(`[Whop Checkout] Missing ${planVarName} (and WHOP_API_KEY) or ${urlVarName}`);
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Whop checkout is being finalized for this plan. Please try again shortly or contact billing@skemat.online.");
+  }
   throw new Error(
     `Whop configuration missing in .env. Please set ${planVarName} (and WHOP_API_KEY) or ${urlVarName} in your environment variables.`
   );
