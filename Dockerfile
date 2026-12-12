@@ -34,8 +34,8 @@ RUN corepack enable && corepack prepare pnpm@latest --activate
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --prod --frozen-lockfile
 
-# Copy server code and pre-built static dist
-COPY server/ ./server/
+# Copy server code and pre-built static dist from builder
+COPY --from=builder /app/server ./server
 COPY --from=builder /app/dist ./dist
 
 # Ensure SQLite storage directory exists with proper non-root permissions
