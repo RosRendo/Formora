@@ -13,15 +13,18 @@ import {
 } from "@/lib/api";
 
 const FALLBACK_MODELS = [
-  { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro", provider: "gemini", model: "gemini-2.5-pro", badge: "Reasoning", serverReady: false },
-  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash", provider: "gemini", model: "gemini-2.5-flash", badge: "Fast", serverReady: false },
-  { id: "claude-sonnet-4", label: "Claude Sonnet 4", provider: "anthropic", model: "claude-sonnet-4-20250514", badge: "Architect", serverReady: false },
-  { id: "claude-3.7-sonnet", label: "Claude 3.7 Sonnet", provider: "anthropic", model: "claude-3-7-sonnet-latest", badge: "Thinking", serverReady: false },
-  { id: "gpt-4.1", label: "GPT-4.1", provider: "openai", model: "gpt-4.1", badge: "Structured", serverReady: false },
-  { id: "gpt-4o-mini", label: "GPT-4o Mini", provider: "openai", model: "gpt-4o-mini", badge: "Fast", serverReady: false },
-  { id: "deepseek-v3", label: "DeepSeek V3", provider: "deepseek", model: "deepseek-chat", badge: "Coder", serverReady: false },
-  { id: "deepseek-r1", label: "DeepSeek R1", provider: "deepseek", model: "deepseek-reasoner", badge: "Reasoning", serverReady: false },
-  { id: "llama-3.3-70b", label: "Llama 3.3 70B", provider: "groq", model: "llama-3.3-70b-versatile", badge: "Ultra-fast", serverReady: false },
+  { id: "gemini-3-flash", label: "Gemini 3 Flash", provider: "gemini", model: "gemini-3-flash-preview", badge: "Default", serverReady: false },
+  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", provider: "gemini", model: "gemini-3.8-flash", badge: "Latest", serverReady: false },
+  { id: "gpt-oss-120b", label: "GPT-OSS 120B", provider: "groq", model: "openai/gpt-oss-120b", badge: "Ultra-fast", serverReady: false },
+  { id: "qwen-3.8-27b", label: "Qwen 3.8 27B", provider: "groq", model: "qwen/qwen3.8-27b", badge: "Coder", serverReady: false },
+  { id: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite", provider: "gemini", model: "gemini-3.1-flash-lite", badge: "Fast", serverReady: false },
+  { id: "gemini-3.1-pro", label: "Gemini 3.1 Pro", provider: "gemini", model: "gemini-3.1-pro-preview", badge: "Reasoning", serverReady: false },
+  { id: "claude-opus-5.5", label: "Claude Opus 5.5", provider: "anthropic", model: "claude-opus-5-5", badge: "Architect", serverReady: false },
+  { id: "claude-sonnet-5.5", label: "Claude Sonnet 5.5", provider: "anthropic", model: "claude-sonnet-5-5", badge: "Balanced", serverReady: false },
+  { id: "gpt-6.3-astra", label: "GPT-6.3 Astra", provider: "openai", model: "gpt-6.3-astra", badge: "Flagship", serverReady: false },
+  { id: "gpt-6.2-sol", label: "GPT-6.2 Sol", provider: "openai", model: "gpt-6.2-sol", badge: "Structured", serverReady: false },
+  { id: "deepseek-v4-pro", label: "DeepSeek V4 Pro", provider: "deepseek", model: "deepseek-v4-pro", badge: "Reasoning", serverReady: false },
+  { id: "deepseek-v4-flash", label: "DeepSeek V4 Flash", provider: "deepseek", model: "deepseek-flash", badge: "Fast", serverReady: false },
 ];
 
 const PROVIDER_PRESETS = [
@@ -32,7 +35,7 @@ const PROVIDER_PRESETS = [
     defaultBaseUrl: "",
     defaultModel: "",
     placeholderBaseUrl: "https://your-gateway.example.com/v1",
-    placeholderModel: "deepseek-chat / gpt-4.1 / qwen2.5-coder",
+    placeholderModel: "deepseek-v4-pro / gpt-6.2-sol / qwen3.8-27b",
     placeholderKey: "Bearer key (optional for local/internal)",
     needsBaseUrl: true,
   },
@@ -41,8 +44,8 @@ const PROVIDER_PRESETS = [
     short: "OpenRouter",
     label: "OpenRouter",
     defaultBaseUrl: "https://openrouter.ai/api/v1",
-    defaultModel: "anthropic/claude-sonnet-4",
-    placeholderModel: "anthropic/claude-sonnet-4",
+    defaultModel: "anthropic/claude-sonnet-5.5",
+    placeholderModel: "anthropic/claude-sonnet-5.5",
     placeholderKey: "sk-or-v1-...",
     needsBaseUrl: false,
   },
@@ -51,8 +54,8 @@ const PROVIDER_PRESETS = [
     short: "Gemini",
     label: "Google Gemini",
     defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
-    defaultModel: "gemini-2.5-flash",
-    placeholderModel: "gemini-2.5-flash",
+    defaultModel: "gemini-3-flash-preview",
+    placeholderModel: "gemini-3-flash-preview",
     placeholderKey: "AIza...",
     needsBaseUrl: false,
   },
@@ -61,8 +64,8 @@ const PROVIDER_PRESETS = [
     short: "Claude",
     label: "Anthropic Claude",
     defaultBaseUrl: "https://api.anthropic.com/v1",
-    defaultModel: "claude-sonnet-4-20250514",
-    placeholderModel: "claude-sonnet-4-20250514",
+    defaultModel: "claude-sonnet-5-5",
+    placeholderModel: "claude-sonnet-5-5",
     placeholderKey: "sk-ant-...",
     needsBaseUrl: false,
   },
@@ -71,8 +74,8 @@ const PROVIDER_PRESETS = [
     short: "OpenAI",
     label: "OpenAI",
     defaultBaseUrl: "https://api.openai.com/v1",
-    defaultModel: "gpt-4.1",
-    placeholderModel: "gpt-4.1",
+    defaultModel: "gpt-6.2-sol",
+    placeholderModel: "gpt-6.2-sol",
     placeholderKey: "sk-...",
     needsBaseUrl: false,
   },
@@ -81,8 +84,8 @@ const PROVIDER_PRESETS = [
     short: "DeepSeek",
     label: "DeepSeek",
     defaultBaseUrl: "https://api.deepseek.com/v1",
-    defaultModel: "deepseek-chat",
-    placeholderModel: "deepseek-chat",
+    defaultModel: "deepseek-v4-pro",
+    placeholderModel: "deepseek-v4-pro",
     placeholderKey: "sk-...",
     needsBaseUrl: false,
   },
@@ -91,8 +94,8 @@ const PROVIDER_PRESETS = [
     short: "Groq",
     label: "Groq",
     defaultBaseUrl: "https://api.groq.com/openai/v1",
-    defaultModel: "llama-3.3-70b-versatile",
-    placeholderModel: "llama-3.3-70b-versatile",
+    defaultModel: "openai/gpt-oss-120b",
+    placeholderModel: "openai/gpt-oss-120b",
     placeholderKey: "gsk_...",
     needsBaseUrl: false,
   },
@@ -101,9 +104,9 @@ const PROVIDER_PRESETS = [
     short: "Ollama",
     label: "Ollama (Local)",
     defaultBaseUrl: "http://localhost:11434/v1",
-    defaultModel: "qwen2.5-coder:7b",
+    defaultModel: "qwen3-coder:14b",
     placeholderBaseUrl: "http://localhost:11434/v1",
-    placeholderModel: "qwen2.5-coder:7b",
+    placeholderModel: "qwen3-coder:14b",
     placeholderKey: "Optional",
     needsBaseUrl: true,
   },
@@ -287,7 +290,7 @@ export default function ModelSelector({
   };
 
   // Compute active display label & readiness dot
-  let activeLabel = "Gemini 2.5 Flash";
+  let activeLabel = "Gemini 3 Flash";
   let isLiveReady = false;
 
   if (cfg.mode === "builtin") {

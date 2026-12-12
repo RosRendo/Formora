@@ -50,7 +50,7 @@ export function notifyArtifactsUpdated(kinds = []) {
 export const DEFAULT_LLM_CONFIG = {
   mode: "server",
   provider: "server",
-  selectedModel: "gemini-2.5-flash",
+  selectedModel: "gemini-3-flash",
   apiKey: "",
   model: "",
   baseUrl: "",
