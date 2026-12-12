@@ -1,3 +1,6 @@
+import dns from "node:dns/promises";
+import net from "node:net";
+
 // Unified Multi-Provider, Multi-Model & Custom Endpoint AI Engine for Skemat
 // Supports:
 //   1. Antigravity-style Curated Model Selector (Gemini 2.5 Pro/Flash, Claude Sonnet 4 / 3.7, GPT-4.1 / 4o-mini, DeepSeek V3 / R1, Llama 3.3 70B)
@@ -191,6 +194,51 @@ function parseExtraHeaders(raw) {
   return {};
 }
 
+export function isPrivateOrReservedIp(ipRaw) {
+  if (!ipRaw || typeof ipRaw !== "string") return true;
+  let ip = ipRaw.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  // Unwrap IPv6-mapped IPv4 (e.g. ::ffff:127.0.0.1 or ::ffff:7f00:1)
+  if (ip.startsWith("::ffff:")) {
+    const tail = ip.slice(7);
+    if (net.isIPv4(tail)) {
+      ip = tail;
+    } else {
+      const hexParts = tail.split(":");
+      if (hexParts.length === 2) {
+        const hi = parseInt(hexParts[0], 16);
+        const lo = parseInt(hexParts[1], 16);
+        if (!Number.isNaN(hi) && !Number.isNaN(lo)) {
+          ip = `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
+        }
+      }
+    }
+  }
+
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split(".").map((n) => parseInt(n, 10));
+    if (a === 0) return true; // 0.0.0.0/8
+    if (a === 10) return true; // 10.0.0.0/8
+    if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
+    if (a === 127) return true; // 127.0.0.0/8 loopback
+    if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local / cloud metadata
+    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+    if (a === 192 && b === 168) return true; // 192.168.0.0/16
+    if (a === 198 && (b === 18 || b === 19)) return true; // benchmark
+    if (a >= 224) return true; // multicast & reserved
+    return false;
+  }
+
+  if (net.isIPv6(ip)) {
+    if (ip === "::" || ip === "::1") return true;
+    if (/^(fc|fd)/i.test(ip)) return true; // ULA fc00::/7
+    if (/^fe[89ab]/i.test(ip)) return true; // link-local fe80::/10
+    if (/^ff/i.test(ip)) return true; // multicast
+    return false;
+  }
+
+  return true;
+}
+
 export function validateClientEndpointUrl(urlStr) {
   if (!urlStr || typeof urlStr !== "string") {
     return { ok: false, error: "Custom endpoint Base URL is required." };
@@ -204,6 +252,10 @@ export function validateClientEndpointUrl(urlStr) {
 
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
     return { ok: false, error: "Custom Endpoint URL must use https:// or http://." };
+  }
+
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: "Credentials in Custom Endpoint URL are not permitted." };
   }
 
   const isProd = process.env.NODE_ENV === "production";
@@ -220,20 +272,51 @@ export function validateClientEndpointUrl(urlStr) {
       host === "::1" ||
       host.endsWith(".local") ||
       host.endsWith(".internal") ||
-      /^127\./.test(host) ||
-      /^10\./.test(host) ||
-      /^192\.168\./.test(host) ||
-      /^169\.254\./.test(host) ||
-      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
-      /^fc00:/i.test(host) ||
-      /^fe80:/i.test(host);
+      host.endsWith(".localhost") ||
+      /^\d+$/.test(host) || // Block decimal integer IPs (e.g. 2130706433)
+      /^0x[0-9a-f]+$/i.test(host) || // Block hex IPs
+      (net.isIP(host) !== 0 && isPrivateOrReservedIp(host));
 
     if (blockedHost) {
       return { ok: false, error: "Private, loopback, or metadata IP endpoints are blocked in production." };
     }
   }
 
-  return { ok: true, url: parsed.toString().replace(/\/$/, "") };
+  return { ok: true, url: parsed.toString().replace(/\/$/, ""), hostname: parsed.hostname.replace(/^\[|\]$/g, "") };
+}
+
+export async function assertSafeClientEndpointUrl(urlStr) {
+  const check = validateClientEndpointUrl(urlStr);
+  if (!check.ok) throw new Error(check.error);
+
+  const isProd = process.env.NODE_ENV === "production";
+  const allowLocal = String(process.env.ALLOW_LOCAL_LLM_ENDPOINTS || "").toLowerCase() === "true";
+  if (!isProd || allowLocal) return check.url;
+
+  const host = check.hostname;
+  if (net.isIP(host) !== 0) {
+    if (isPrivateOrReservedIp(host)) {
+      throw new Error("Private, loopback, or metadata IP endpoints are blocked in production.");
+    }
+    return check.url;
+  }
+
+  let records;
+  try {
+    records = await dns.lookup(host, { all: true, verbatim: true });
+  } catch {
+    throw new Error("Could not resolve Custom Endpoint hostname.");
+  }
+  if (!records || records.length === 0) {
+    throw new Error("Custom Endpoint hostname returned no DNS records.");
+  }
+  for (const rec of records) {
+    if (isPrivateOrReservedIp(rec.address)) {
+      throw new Error("Custom Endpoint resolves to a private, loopback, or reserved IP address.");
+    }
+  }
+
+  return check.url;
 }
 
 const keyIndices = {};
@@ -605,6 +688,12 @@ export async function invokeStructuredLlm({
   if (!resolvedConfig) return null;
   const { provider, protocol, apiKey, baseUrl, model, extraHeaders = {}, source } = resolvedConfig;
   const started = Date.now();
+  const redirectMode = source === "client" ? "error" : "follow";
+
+  // Perform async DNS-backed SSRF check before any client-supplied network call
+  if (source === "client" && baseUrl) {
+    await assertSafeClientEndpointUrl(baseUrl);
+  }
 
   if (protocol === "gemini") {
     const root = (baseUrl || PROVIDER_CATALOG.gemini.defaultBaseUrl).replace(/\/$/, "");
@@ -612,6 +701,7 @@ export async function invokeStructuredLlm({
     const resp = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...extraHeaders },
+      redirect: redirectMode,
       signal: AbortSignal.timeout(timeoutMs),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
@@ -646,6 +736,7 @@ export async function invokeStructuredLlm({
     const resp = await fetch(url, {
       method: "POST",
       headers,
+      redirect: redirectMode,
       signal: AbortSignal.timeout(timeoutMs),
       body: JSON.stringify({
         model,
@@ -700,6 +791,7 @@ export async function invokeStructuredLlm({
     return fetch(url, {
       method: "POST",
       headers,
+      redirect: redirectMode,
       signal: AbortSignal.timeout(timeoutMs),
       body: JSON.stringify(payload),
     });
@@ -762,6 +854,11 @@ ${activeLines.join(",\n")}
 }
 
 export async function runUnifiedLiveLlm({ message, project, existingArtifacts, targets, mode, llmConfig }) {
+  // Respect explicit builtin deterministic engine selection (zero external LLM calls)
+  if (llmConfig?.mode === "builtin" || llmConfig?.provider === "builtin") {
+    return null;
+  }
+
   const targetList = [...targets];
   const existingSummary = {
     project_name: project?.name,

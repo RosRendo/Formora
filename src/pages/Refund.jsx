@@ -28,7 +28,7 @@ export default function Refund() {
         <div className="space-y-2 border-b border-zinc-200 pb-6">
           <span className="font-mono text-xs uppercase tracking-wider text-zinc-500">Billing Policies</span>
           <h1 className="text-3xl font-bold tracking-tight">Refund &amp; Cancellation Policy</h1>
-          <p className="text-xs text-zinc-500 font-mono">Last updated: November 19, 2026</p>
+          <p className="text-xs text-zinc-500 font-mono">Last updated: December 12, 2026</p>
         </div>
 
         <div className="space-y-6 text-sm text-zinc-700 leading-relaxed">
@@ -47,8 +47,8 @@ export default function Refund() {
               you are entitled to a full refund within <strong>14 calendar days</strong> of your initial purchase date.
             </p>
             <p>
-              To request a refund within 14 days, contact our support team at <code>billing@skemat.online</code> or through our Merchant of Record,
-              <strong>Paddle.com</strong> at <a href="https://paddle.net" target="_blank" rel="noopener noreferrer" className="underline font-medium text-zinc-900">paddle.net</a>. Please include your order reference number or the email address used during checkout.
+              To request a refund within 14 days, contact our support team at <code>billing@skemat.online</code> or manage your order through
+              <strong>Whop</strong> at <a href="https://whop.com/billing" target="_blank" rel="noopener noreferrer" className="underline font-medium text-zinc-900">whop.com/billing</a>. Please include your order reference number or the email address used during checkout.
             </p>
           </section>
 
@@ -78,7 +78,7 @@ export default function Refund() {
           <section className="space-y-3">
             <h2 className="text-base font-semibold text-zinc-900">5. Billing Inquiries &amp; Support</h2>
             <p>
-              For any questions regarding charges, receipts, or refund requests, please email <code>billing@skemat.online</code> or contact Paddle support directly at <code>help@paddle.com</code>.
+              For any questions regarding charges, receipts, or refund requests, please email <code>billing@skemat.online</code> or manage your billing directly via <a href="https://whop.com/billing" target="_blank" rel="noopener noreferrer" className="underline font-medium text-zinc-900">Whop Billing</a>.
             </p>
           </section>
         </div>

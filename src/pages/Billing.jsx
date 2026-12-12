@@ -21,7 +21,7 @@ export default function Billing() {
   const [loading, setLoading] = useState(true);
   const [subData, setSubData] = useState(null);
   const [plans, setPlans] = useState({});
-  const [provider, setProvider] = useState("paddle");
+  const [provider, setProvider] = useState("whop");
   const [interval, setInterval] = useState("monthly");
   const [actionBusy, setActionBusy] = useState(null);
 
@@ -81,10 +81,10 @@ export default function Billing() {
       if (data?.portal_url && data.portal_url.startsWith("http")) {
         window.open(data.portal_url, "_blank", "noopener,noreferrer");
       } else {
-        window.open("https://paddle.com", "_blank", "noopener,noreferrer");
+        window.open("https://whop.com/billing", "_blank", "noopener,noreferrer");
       }
     } catch {
-      window.open("https://paddle.com", "_blank", "noopener,noreferrer");
+      window.open("https://whop.com/billing", "_blank", "noopener,noreferrer");
     }
   };
 
@@ -221,15 +221,15 @@ export default function Billing() {
 
           <div className="p-4 space-y-2">
             <div className="flex items-center justify-between font-mono text-[11px]">
-              <span className="text-muted-foreground">WORKSPACE SEATS</span>
+              <span className="text-muted-foreground">DAILY AI ARCHITECT</span>
               <span className="font-medium text-foreground">
-                {currentPlanKey === "team" ? "10 SEATS" : "1 SEAT"}
+                {usage.ai_used_today ?? 0} / {usage.ai_daily_limit ?? (currentPlanKey === "free" ? 20 : 200)}
               </span>
             </div>
             <p className="text-[11px] text-muted-foreground leading-relaxed">
-              {currentPlanKey === "team"
-                ? "Shared team blueprints & centralized invoicing."
-                : "Single engineer workspace."}
+              {currentPlanKey === "free"
+                ? "20 server AI runs/day on Starter. Built-in Blueprint Engine is always unlimited."
+                : "200 priority server AI runs/day included in Pro."}
             </p>
           </div>
         </div>
@@ -239,7 +239,7 @@ export default function Billing() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-2">
         <div>
           <div className="font-mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
-            Plans // Paddle Merchant of Record
+            Plans // Whop Checkout &amp; Subscriptions
           </div>
           <h3 className="mt-1 text-lg font-semibold tracking-tight">Workspace Tiers</h3>
         </div>
@@ -389,7 +389,7 @@ export default function Billing() {
           </div>
         </div>
 
-        {/* 03 Team Studio */}
+        {/* 03 Team Studio (Coming Soon) */}
         <div
           className={`flex flex-col justify-between rounded-lg border p-6 ${
             currentPlanKey === "team" ? "border-foreground bg-card" : "hairline bg-card/70"
@@ -401,15 +401,13 @@ export default function Billing() {
                 <span className="font-mono text-xs text-muted-foreground">03</span>
                 <h4 className="font-semibold text-base">Team Studio</h4>
               </div>
-              {currentPlanKey === "team" && (
-                <span className="rounded border hairline bg-foreground px-2 py-0.5 font-mono text-[10px] text-background">
-                  CURRENT
-                </span>
-              )}
+              <span className="rounded border hairline bg-muted px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                {currentPlanKey === "team" ? "CURRENT" : "COMING SOON"}
+              </span>
             </div>
 
             <p className="text-xs text-muted-foreground min-h-[34px]">
-              For product teams, software agencies, and engineering studios.
+              Multi-seat shared team workspaces are currently in private beta. Contact sales for early access.
             </p>
 
             <div className="flex items-baseline gap-1 pt-1 font-mono">
@@ -424,8 +422,8 @@ export default function Billing() {
             <div className="border-t hairline pt-4 space-y-2.5 text-xs">
               {[
                 "Everything in Pro Builder",
-                "Up to 10 member seats included",
-                "Shared team blueprint workspace",
+                "Up to 10 member seats (coming soon)",
+                "Shared team blueprint workspace (coming soon)",
                 "Centralized invoicing & VAT receipts",
                 "Priority engineering support",
               ].map((feat) => (
@@ -440,13 +438,14 @@ export default function Billing() {
           <div className="pt-6 mt-6 border-t hairline">
             <Button
               variant="outline"
-              onClick={() => handleCheckout("team")}
-              disabled={actionBusy === "team" || currentPlanKey === "team"}
+              asChild
               className="w-full h-9 gap-1.5 text-xs font-medium"
               data-testid="billing-checkout-team-btn"
             >
-              {actionBusy === "team" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              <span>{currentPlanKey === "team" ? "Current Plan" : "Upgrade to Team"}</span>
+              <a href="mailto:sales@skemat.online?subject=Skemat%20Team%20Studio%20Early%20Access">
+                <span>Request Early Access</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
             </Button>
           </div>
         </div>
@@ -456,7 +455,7 @@ export default function Billing() {
       <div className="rounded-lg border hairline bg-card p-6 space-y-3">
         <div className="flex items-center justify-between">
           <h4 className="text-sm font-semibold tracking-tight">Invoice &amp; Transaction Ledger</h4>
-          <span className="font-mono text-[10.5px] text-muted-foreground">PADDLE BILLING MOR</span>
+          <span className="font-mono text-[10.5px] text-muted-foreground">WHOP BILLING</span>
         </div>
 
         {subData?.transactions?.length > 0 ? (
@@ -483,7 +482,7 @@ export default function Billing() {
           </div>
         ) : (
           <p className="text-xs text-muted-foreground py-1">
-            No completed transactions yet. Invoices and receipts processed via Paddle Billing appear here automatically.
+            No completed transactions yet. Invoices and receipts processed via Whop appear here automatically.
           </p>
         )}
       </div>

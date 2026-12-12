@@ -28,7 +28,7 @@ export default function Terms() {
         <div className="space-y-2 border-b border-zinc-200 pb-6">
           <span className="font-mono text-xs uppercase tracking-wider text-zinc-500">Legal Agreement</span>
           <h1 className="text-3xl font-bold tracking-tight">Terms of Service</h1>
-          <p className="text-xs text-zinc-500 font-mono">Last updated: November 19, 2026</p>
+          <p className="text-xs text-zinc-500 font-mono">Last updated: December 12, 2026</p>
         </div>
 
         <div className="space-y-6 text-sm text-zinc-700 leading-relaxed">
@@ -60,10 +60,10 @@ export default function Terms() {
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-base font-semibold text-zinc-900">4. Billing, Subscriptions &amp; Merchant of Record</h2>
+            <h2 className="text-base font-semibold text-zinc-900">4. Billing, Subscriptions &amp; Payments</h2>
             <p>
-              Our order process is conducted by our online reseller <strong>Paddle.com</strong>. Paddle.com is the Merchant of Record for all our orders.
-              Paddle provides customer service inquiries and handles returns.
+              Our checkout and subscription billing are processed securely by <strong>Whop</strong> (<code>whop.com</code>). Whop handles payment processing,
+              automated receipts, and subscription management for all orders.
             </p>
             <p>
               Paid subscriptions (Pro Builder and Team Studio) are billed on a recurring monthly or annual basis until canceled. You can cancel your

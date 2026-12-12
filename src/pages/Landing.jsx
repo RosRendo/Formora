@@ -510,7 +510,7 @@ const FAQS = [
   },
   {
     q: "How are payments, VAT invoices, and cancellations handled?",
-    a: "Paddle handles secure checkout, regional tax compliance, and automated receipts worldwide. You can cancel in one click from `/billing`; all exported SQL, Prisma, and Markdown files are plain text and yours permanently.",
+    a: "Whop handles secure checkout, tax compliance, and automated receipts worldwide. You can cancel in one click from `/billing`; all exported SQL, Prisma, and Markdown files are plain text and yours permanently.",
   },
 ];
 
@@ -756,6 +756,7 @@ export default function Landing() {
             muted
             loop
             playsInline
+            preload="metadata"
             aria-hidden
           />
           <div className="absolute inset-0 bg-[#09090b]/70" />
@@ -1706,15 +1707,16 @@ CREATE INDEX
                 {
                   key: "team",
                   name: "Team",
-                  hint: "Up to 10 seats",
+                  hint: "Coming soon",
                   price: annual ? "$490" : "$49",
                   per: annual ? "/ year" : "/ month",
                   testid: "pricing-team-btn",
-                  cta: "Continue with Team",
+                  cta: "Request early access",
                   primary: false,
+                  comingSoon: true,
                   features: [
                     "Everything in Pro",
-                    "Up to 10 workspace member seats",
+                    "Up to 10 workspace seats (beta)",
                     "Shared blueprint templates & ADRs",
                     "Centralized VAT invoices",
                   ],
@@ -1750,22 +1752,35 @@ CREATE INDEX
                       ))}
                     </ul>
                   </div>
-                  <Button
-                    variant={plan.primary ? "default" : "outline"}
-                    onClick={() => selectPlan(plan.key)}
-                    className={`w-full h-10 text-xs font-medium apple-spring ${
-                      plan.primary ? "bg-zinc-900 text-white hover:bg-zinc-800" : "bg-white hover:bg-zinc-100"
-                    }`}
-                    data-testid={plan.testid}
-                  >
-                    {plan.cta}
-                  </Button>
+                  {plan.comingSoon ? (
+                    <Button
+                      variant="outline"
+                      asChild
+                      className="w-full h-10 text-xs font-medium bg-white hover:bg-zinc-100"
+                      data-testid={plan.testid}
+                    >
+                      <a href="mailto:sales@skemat.online?subject=Skemat%20Team%20Studio%20Early%20Access">
+                        {plan.cta}
+                      </a>
+                    </Button>
+                  ) : (
+                    <Button
+                      variant={plan.primary ? "default" : "outline"}
+                      onClick={() => selectPlan(plan.key)}
+                      className={`w-full h-10 text-xs font-medium apple-spring ${
+                        plan.primary ? "bg-zinc-900 text-white hover:bg-zinc-800" : "bg-white hover:bg-zinc-100"
+                      }`}
+                      data-testid={plan.testid}
+                    >
+                      {plan.cta}
+                    </Button>
+                  )}
                 </div>
               ))}
             </div>
 
             <div className="mt-6 rounded-xl border border-zinc-200 bg-white px-5 py-3.5 text-xs text-zinc-500 flex flex-wrap items-center justify-between gap-2">
-              <span>Checkout &amp; global VAT handled by Paddle (Merchant of Record)</span>
+              <span>Checkout &amp; global tax compliance handled by Whop</span>
               <span>14-day refund guarantee · one-click cancellation</span>
             </div>
           </div>

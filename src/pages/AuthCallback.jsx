@@ -1,12 +1,11 @@
 import { useEffect, useRef } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { http } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 
 export default function AuthCallback() {
   const done = useRef(false);
   const nav = useNavigate();
-  const location = useLocation();
   const { setUser } = useAuth();
 
   useEffect(() => {
@@ -14,9 +13,8 @@ export default function AuthCallback() {
     done.current = true;
 
     const searchParams = new URLSearchParams(window.location.search);
-    const hashParams = new URLSearchParams(window.location.hash.slice(1));
     const code = searchParams.get("code");
-    const sid = hashParams.get("session_id") || searchParams.get("session_id");
+    const state = searchParams.get("state");
 
     const onSuccess = ({ data }) => {
       setUser(data);
@@ -31,17 +29,18 @@ export default function AuthCallback() {
       nav("/login", { replace: true, state: { error: msg } });
     };
 
-    if (code) {
+    if (code && state) {
       const redirect_uri = window.location.origin + window.location.pathname;
-      http.post("/auth/google/callback", { code, redirect_uri })
-        .then(onSuccess)
-        .catch(onError);
-    } else if (sid) {
-      http.post("/auth/google/session", { session_id: sid })
+      http
+        .post("/auth/google/callback", { code, state, redirect_uri })
         .then(onSuccess)
         .catch(onError);
     } else {
-      onError({ response: { data: { detail: "No authentication credentials received from Google." } } });
+      onError({
+        response: {
+          data: { detail: "Incomplete Google OAuth callback parameters. Please try signing in again." },
+        },
+      });
     }
   }, [nav, setUser]);
 

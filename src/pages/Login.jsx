@@ -121,17 +121,26 @@ export default function Login() {
   const [searchParams] = useSearchParams();
 
   const selectedPlan = searchParams.get("plan");
+  const urlResetToken = searchParams.get("token") || "";
+  const initialModeParam = searchParams.get("mode");
   const [mode, setMode] = useState(
-    searchParams.get("mode") === "register" ? "register" : "login"
+    initialModeParam === "register" || initialModeParam === "forgot" || initialModeParam === "reset"
+      ? initialModeParam
+      : "login"
   );
-  const [form, setForm] = useState({ email: "", password: "", name: "" });
+  const [form, setForm] = useState({ email: "", password: "", name: "", token: urlResetToken });
   const [err, setErr] = useState(loc.state?.error || "");
+  const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const queryMode = searchParams.get("mode");
-    if (queryMode === "register" || queryMode === "login") {
+    const queryToken = searchParams.get("token") || "";
+    if (queryMode === "register" || queryMode === "login" || queryMode === "forgot" || queryMode === "reset") {
       setMode(queryMode);
+    }
+    if (queryToken) {
+      setForm((prev) => ({ ...prev, token: queryToken }));
     }
   }, [searchParams]);
 
@@ -142,13 +151,27 @@ export default function Login() {
     e.preventDefault();
     setBusy(true);
     setErr("");
+    setInfo("");
     try {
-      const { data } = await http.post(
-        `/auth/${mode === "login" ? "login" : "register"}`,
-        form
-      );
-      setUser(data);
-      nav(targetDestination);
+      if (mode === "forgot") {
+        const { data } = await http.post("/auth/forgot-password", { email: form.email });
+        setInfo(data?.message || "If an account exists for that email, password reset instructions have been sent.");
+      } else if (mode === "reset") {
+        const { data } = await http.post("/auth/reset-password", {
+          token: form.token,
+          password: form.password,
+        });
+        setInfo(data?.message || "Password updated. You can now sign in.");
+        setMode("login");
+        setForm((prev) => ({ ...prev, password: "", token: "" }));
+      } else {
+        const { data } = await http.post(
+          `/auth/${mode === "login" ? "login" : "register"}`,
+          form
+        );
+        setUser(data);
+        nav(targetDestination);
+      }
     } catch (ex) {
       setErr(errMsg(ex));
     }
@@ -156,6 +179,7 @@ export default function Login() {
   };
 
   const google = async () => {
+    setErr("");
     try {
       const redirectUri = window.location.origin + "/auth/callback";
       const { data } = await http.get(`/auth/google/url?redirect_uri=${encodeURIComponent(redirectUri)}`);
@@ -163,11 +187,10 @@ export default function Login() {
         window.location.href = data.url;
         return;
       }
-    } catch {
-      // Fall back if server route fails or is unconfigured
+      setErr("Google sign-in is not configured on this server. Please use email and password.");
+    } catch (ex) {
+      setErr(errMsg(ex));
     }
-    const redirectUrl = window.location.origin + "/dashboard";
-    window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
   };
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -202,36 +225,50 @@ export default function Login() {
         )}
 
         <h1 className="text-2xl font-semibold tracking-tight" data-testid="login-title">
-          {mode === "login" ? "Sign in" : "Create your account"}
+          {mode === "login"
+            ? "Sign in"
+            : mode === "register"
+            ? "Create your account"
+            : mode === "forgot"
+            ? "Reset password"
+            : "Set a new password"}
         </h1>
         <p className="mt-1.5 text-sm text-muted-foreground">
           {mode === "login"
             ? "Access your software blueprints."
-            : "Start free with 1 active blueprint project."}
+            : mode === "register"
+            ? "Start free with 1 active blueprint project."
+            : mode === "forgot"
+            ? "Enter your account email and we will send a single-use reset link."
+            : "Choose a new password (at least 8 characters)."}
         </p>
 
-        <Button
-          variant="outline"
-          className="mt-7 h-10 gap-2"
-          onClick={google}
-          data-testid="google-login-btn"
-        >
-          <svg className="h-4 w-4" viewBox="0 0 24 24">
-            <path
-              fill="#EA4335"
-              d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.9-5.5 3.9-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"
-            />
-          </svg>
-          Continue with Google
-        </Button>
+        {(mode === "login" || mode === "register") && (
+          <>
+            <Button
+              variant="outline"
+              className="mt-7 h-10 gap-2"
+              onClick={google}
+              data-testid="google-login-btn"
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24">
+                <path
+                  fill="#EA4335"
+                  d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.9-5.5 3.9-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"
+                />
+              </svg>
+              Continue with Google
+            </Button>
 
-        <div className="my-5 flex items-center gap-3 font-mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
-          <div className="h-px flex-1 bg-border" />
-          or
-          <div className="h-px flex-1 bg-border" />
-        </div>
+            <div className="my-5 flex items-center gap-3 font-mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
+              <div className="h-px flex-1 bg-border" />
+              or
+              <div className="h-px flex-1 bg-border" />
+            </div>
+          </>
+        )}
 
-        <form onSubmit={submit} className="space-y-4" data-testid="auth-form">
+        <form onSubmit={submit} className={`space-y-4 ${mode === "forgot" || mode === "reset" ? "mt-6" : ""}`} data-testid="auth-form">
           {mode === "register" && (
             <div className="space-y-1.5">
               <Label htmlFor="name">Name</Label>
@@ -244,32 +281,69 @@ export default function Login() {
               />
             </div>
           )}
-          <div className="space-y-1.5">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              value={form.email}
-              onChange={set("email")}
-              required
-              data-testid="login-email-input"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              value={form.password}
-              onChange={set("password")}
-              required
-              minLength={mode === "register" ? 8 : undefined}
-              data-testid="login-password-input"
-            />
-          </div>
+          {mode !== "reset" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                value={form.email}
+                onChange={set("email")}
+                required
+                data-testid="login-email-input"
+              />
+            </div>
+          )}
+          {mode === "reset" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="token">Reset Token</Label>
+              <Input
+                id="token"
+                value={form.token}
+                onChange={set("token")}
+                required
+                data-testid="reset-token-input"
+              />
+            </div>
+          )}
+          {mode !== "forgot" && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password">{mode === "reset" ? "New Password" : "Password"}</Label>
+                {mode === "login" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("forgot");
+                      setErr("");
+                      setInfo("");
+                    }}
+                    className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                    data-testid="forgot-password-btn"
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
+              <Input
+                id="password"
+                type="password"
+                value={form.password}
+                onChange={set("password")}
+                required
+                minLength={mode === "register" || mode === "reset" ? 8 : undefined}
+                data-testid="login-password-input"
+              />
+            </div>
+          )}
           {err && (
             <p className="text-sm text-destructive" data-testid="auth-error">
               {err}
+            </p>
+          )}
+          {info && (
+            <p className="text-sm text-emerald-600 dark:text-emerald-400" data-testid="auth-info">
+              {info}
             </p>
           )}
           <Button
@@ -279,7 +353,13 @@ export default function Login() {
             data-testid="auth-submit-btn"
           >
             {busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-            {mode === "login" ? "Sign in" : "Create account"}
+            {mode === "login"
+              ? "Sign in"
+              : mode === "register"
+              ? "Create account"
+              : mode === "forgot"
+              ? "Send reset link"
+              : "Update password"}
           </Button>
         </form>
 
@@ -290,12 +370,13 @@ export default function Login() {
             onClick={() => {
               setMode(mode === "login" ? "register" : "login");
               setErr("");
+              setInfo("");
             }}
             data-testid="toggle-auth-mode-btn"
           >
             {mode === "login"
               ? "No account? Create one"
-              : "Already have an account? Sign in"}
+              : "Back to sign in"}
           </button>
         </div>
       </div>

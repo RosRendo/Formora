@@ -9,8 +9,8 @@ This guide covers production deployment for **Skemat (Blueprint OS)** (`skemat.o
 Skemat runs as a unified, high-efficiency Node.js application:
 * **Frontend:** React 19 + Tailwind CSS + Lucide icons pre-compiled with Vite into static assets (`dist/`).
 * **Backend:** Node.js 22+ Express API serving both JSON endpoints under `/api/*` and the static SPA bundle for all other routes.
-* **Database:** Embedded relational SQLite in **WAL (Write-Ahead-Log)** mode via Node's native `node:sqlite` (`server/data/skemat.sqlite`). Zero external database servers required.
-* **Billing:** Paddle Billing v2 (`paddle.com`) Merchant of Record with HMAC-SHA256 signature verification, automated subscription lifecycle, and customer portal.
+* **Database:** **Neon Postgres** via `pg.Pool` (`DATABASE_URL` pooled PgBouncer for runtime queries, `DATABASE_URL_UNPOOLED` for startup DDL migrations), with local SQLite WAL fallback when `DATABASE_URL` is unset.
+* **Billing:** Whop (`whop.com`) Checkout & Subscriptions with Standard Webhooks HMAC-SHA256 signature verification, automated membership lifecycle, and billing portal.
 * **AI Engine:** Universal Server AI router supporting OpenRouter, Gemini 2.5, DeepSeek V3, Groq, Anthropic, or OpenAI.
 
 ---
@@ -29,19 +29,20 @@ JWT_SECRET=generate-a-strong-random-64-character-secret-key-here
 CORS_ORIGIN=https://skemat.online,https://app.skemat.online
 FRONTEND_URL=https://skemat.online
 
-# Persistent Database Path
-DATABASE_PATH=/app/server/data/skemat.sqlite
+# Neon Postgres (Primary — pulled automatically via `neon deploy`)
+DATABASE_URL=postgresql://user:password@ep-example-pooler.region.aws.neon.tech/neondb?channel_binding=require&sslmode=require
+DATABASE_URL_UNPOOLED=postgresql://user:password@ep-example.region.aws.neon.tech/neondb?channel_binding=require&sslmode=require
+NEON_BRANCH=production
 
-# Paddle Billing v2 (paddle.com Merchant of Record)
-BILLING_PROVIDER=paddle
-PADDLE_ENV=production
-PADDLE_API_KEY=pdl_api_...
-PADDLE_CLIENT_TOKEN=live_...
-PADDLE_WEBHOOK_SECRET_KEY=pdl_ntfset_...
-PADDLE_PRO_MONTHLY_PRICE_ID=pri_...
-PADDLE_PRO_YEARLY_PRICE_ID=pri_...
-PADDLE_TEAM_MONTHLY_PRICE_ID=pri_...
-PADDLE_TEAM_YEARLY_PRICE_ID=pri_...
+# Whop Billing & Subscriptions (whop.com)
+BILLING_PROVIDER=whop
+WHOP_API_KEY=...
+WHOP_COMPANY_ID=biz_...
+WHOP_WEBHOOK_SECRET=ws_...
+WHOP_PRO_MONTHLY_PLAN_ID=plan_...
+WHOP_PRO_YEARLY_PLAN_ID=plan_...
+WHOP_TEAM_MONTHLY_PLAN_ID=plan_...
+WHOP_TEAM_YEARLY_PLAN_ID=plan_...
 
 # Server-Managed AI Architect (Universal SaaS Default)
 AI_PROVIDER=openrouter
@@ -146,41 +147,38 @@ Skemat is 100% compatible with modern PaaS platforms:
 
 ---
 
-## 6. Paddle Billing Setup Checklist (paddle.com)
+## 6. Whop Billing Setup Checklist (whop.com)
 
-1. **Create Products & Prices on Paddle:**
-   * Go to **Catalog &rarr; Products** in your Paddle Dashboard (Sandbox or Production).
-   * Create two products:
-     - **Pro Builder**: Add a monthly price ($19/mo) and an annual price ($190/yr). Note the Price IDs (`pri_...`).
-     - **Team Studio**: Add a monthly price ($49/mo) and an annual price ($490/yr). Note the Price IDs (`pri_...`).
-2. **Configure Webhook Notifications:**
-   * Go to **Developer Tools &rarr; Notifications**.
-   * Click **New destination** &rarr; Webhook.
-   * Set **URL:** `https://formora-production-6e4631df.up.railway.app/api/billing/webhook/paddle` (or `https://skemat.online/api/billing/webhook/paddle`).
+1. **Create Products & Pricing Plans on Whop:**
+   * Open your [Whop Dashboard](https://whop.com/dashboard) &rarr; **Products**.
+   * Create pricing plans for **Pro Builder**:
+     - Monthly plan ($19/mo) &rarr; copy the Plan ID (`plan_...`).
+     - Annual plan ($190/yr) &rarr; copy the Plan ID (`plan_...`).
+   * *(Optional)* Create pricing plans for **Team Studio** ($49/mo and $490/yr).
+2. **Configure Webhook Destination:**
+   * Go to **Developer &rarr; Webhooks &rarr; Create Webhook**.
+   * Set **Endpoint URL:** `https://formora-production-6e4631df.up.railway.app/api/billing/webhook/whop` (or `https://skemat.online/api/billing/webhook/whop`).
    * Select events:
-     - `subscription.activated`
-     - `subscription.updated`
-     - `subscription.canceled`
-     - `subscription.past_due`
-     - `subscription.resumed`
-     - `transaction.completed`
-     - `transaction.paid`
-   * Copy the **Secret Key** (`pdl_ntfset_...`) into `PADDLE_WEBHOOK_SECRET_KEY`.
-3. **Generate API Keys & Client Token:**
-   * Go to **Developer Tools &rarr; Authentication**.
-   * Generate an **API key** (`pdl_api_...`) with permissions for `transactions` and `subscriptions`.
-   * Copy your **Client token** (`live_...` or `test_...`).
+     - `membership.activated`
+     - `membership.updated`
+     - `membership.deactivated`
+     - `payment.succeeded`
+     - `payment.failed`
+   * Copy the **Webhook Secret** (`ws_...`) into `WHOP_WEBHOOK_SECRET`.
+3. **Generate a Whop API Key:**
+   * Go to **Developer &rarr; API Keys &rarr; Create API Key**.
+   * Grant permissions for `checkout_configuration:create`, `member:basic:read`, and `plan:basic:read`.
+   * Copy your **Company ID** (`biz_...`) and **API Key**.
 4. **Update Environment Variables:**
    * In Railway (or your server `.env`):
-     - `BILLING_PROVIDER=paddle`
-     - `PADDLE_ENV=production` (or `sandbox` for testing)
-     - `PADDLE_API_KEY=pdl_api_...`
-     - `PADDLE_CLIENT_TOKEN=live_...`
-     - `PADDLE_WEBHOOK_SECRET_KEY=pdl_ntfset_...`
-     - `PADDLE_PRO_MONTHLY_PRICE_ID=pri_...`
-     - `PADDLE_PRO_YEARLY_PRICE_ID=pri_...`
-     - `PADDLE_TEAM_MONTHLY_PRICE_ID=pri_...`
-     - `PADDLE_TEAM_YEARLY_PRICE_ID=pri_...`
+     - `BILLING_PROVIDER=whop`
+     - `WHOP_API_KEY=...`
+     - `WHOP_COMPANY_ID=biz_...`
+     - `WHOP_WEBHOOK_SECRET=ws_...`
+     - `WHOP_PRO_MONTHLY_PLAN_ID=plan_...`
+     - `WHOP_PRO_YEARLY_PLAN_ID=plan_...`
+     - `WHOP_TEAM_MONTHLY_PLAN_ID=plan_...`
+     - `WHOP_TEAM_YEARLY_PLAN_ID=plan_...`
 
 ---
 

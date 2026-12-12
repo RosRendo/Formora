@@ -16,8 +16,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    // Skip /me while returning from Google; AuthCallback exchanges the session first.
-    if (window.location.hash?.includes("session_id=")) return;
+    // Skip /me while returning from Google OAuth callback; AuthCallback exchanges the code first.
+    if (window.location.pathname === "/auth/callback") return;
     check();
   }, [check]);
 

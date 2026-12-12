@@ -28,7 +28,7 @@ export default function Privacy() {
         <div className="space-y-2 border-b border-zinc-200 pb-6">
           <span className="font-mono text-xs uppercase tracking-wider text-zinc-500">Privacy &amp; Data Protection</span>
           <h1 className="text-3xl font-bold tracking-tight">Privacy Policy</h1>
-          <p className="text-xs text-zinc-500 font-mono">Last updated: November 19, 2026</p>
+          <p className="text-xs text-zinc-500 font-mono">Last updated: December 12, 2026</p>
         </div>
 
         <div className="space-y-6 text-sm text-zinc-700 leading-relaxed">
@@ -47,9 +47,9 @@ export default function Privacy() {
           <section className="space-y-3">
             <h2 className="text-base font-semibold text-zinc-900">2. Payment Processing &amp; Billing Data</h2>
             <p>
-              All payment transactions are processed externally by our Merchant of Record, <strong>Paddle.com</strong>.
+              All payment transactions are processed externally by our payment provider, <strong>Whop</strong> (<code>whop.com</code>).
               Skemat does not process, store, or have access to your full credit card numbers, CVVs, or sensitive banking details.
-              Paddle processes your payment details in accordance with their <a href="https://paddle.com/legal/privacy/" target="_blank" rel="noopener noreferrer" className="underline font-medium text-zinc-900">Privacy Policy</a> and strict PCI-DSS Level 1 compliance.
+              Whop processes your payment details in accordance with their <a href="https://whop.com/privacy/" target="_blank" rel="noopener noreferrer" className="underline font-medium text-zinc-900">Privacy Policy</a> and strict PCI-DSS Level 1 compliance.
             </p>
           </section>
 
