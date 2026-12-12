@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Check,
@@ -6,6 +6,8 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Loader2,
+  AlertCircle,
+  Terminal,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -167,6 +169,15 @@ function Field({ f, value, onChange }) {
   );
 }
 
+const BUILD_PIPELINE_STEPS = [
+  { id: "init", code: "01", label: "Validating workspace quota & creating project record", detail: "Neon Postgres · projects + decisions", delayMs: 0 },
+  { id: "brief", code: "02", label: "Decomposing prompt into Brief, Spec & Features", detail: "brief.md · spec.md · features.md", delayMs: 900 },
+  { id: "arch", code: "03", label: "Designing System Architecture, Flows & UI Blueprint", detail: "architecture.md · flows.md · ui.md", delayMs: 2400 },
+  { id: "schema", code: "04", label: "Generating normalized PostgreSQL Schema & API Contracts", detail: "schema.sql · prisma · api.md", delayMs: 4200 },
+  { id: "ops", code: "05", label: "Deriving Security, Testing, Roadmap & Deployment plans", detail: "security.md · testing.md · roadmap.md · deploy.md", delayMs: 6500 },
+  { id: "persist", code: "06", label: "Persisting versioned artifacts & opening workbench", detail: "12 modules committed", delayMs: 9200 },
+];
+
 export default function NewProject() {
   const nav = useNavigate();
   const [mode, setMode] = useState("chat");
@@ -179,6 +190,23 @@ export default function NewProject() {
   const [busy, setBusy] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
 
+  // Live step-by-step generation log state
+  const [logPhase, setLogPhase] = useState("idle"); // idle | running | done | error
+  const [activeStepIdx, setActiveStepIdx] = useState(0);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [logError, setLogError] = useState("");
+  const timersRef = useRef([]);
+
+  const clearBuildTimers = () => {
+    for (const t of timersRef.current) {
+      window.clearTimeout(t);
+      window.clearInterval(t);
+    }
+    timersRef.current = [];
+  };
+
+  useEffect(() => () => clearBuildTimers(), []);
+
   const step = STEPS[i];
   const last = i === STEPS.length - 1;
   const valid = !step.required || (v.name?.trim() && v.description?.trim());
@@ -189,6 +217,26 @@ export default function NewProject() {
     e?.preventDefault();
     if (!ideaPrompt.trim() || busy) return;
     setBusy(true);
+    setLogPhase("running");
+    setActiveStepIdx(0);
+    setElapsedMs(0);
+    setLogError("");
+    clearBuildTimers();
+
+    const startedAt = Date.now();
+    const tick = window.setInterval(() => {
+      setElapsedMs(Date.now() - startedAt);
+    }, 100);
+    timersRef.current.push(tick);
+
+    BUILD_PIPELINE_STEPS.forEach((s, idx) => {
+      if (idx === 0) return;
+      const t = window.setTimeout(() => {
+        setActiveStepIdx((prev) => Math.max(prev, idx));
+      }, s.delayMs);
+      timersRef.current.push(t);
+    });
+
     try {
       const llmConfig = getActiveClientLlmConfig();
       localStorage.setItem("bp:chat-open", "true");
@@ -197,13 +245,23 @@ export default function NewProject() {
         idea_prompt: ideaPrompt.trim(),
         llm_config: llmConfig,
       });
+      clearBuildTimers();
+      setElapsedMs(Date.now() - startedAt);
+      setActiveStepIdx(BUILD_PIPELINE_STEPS.length);
+      setLogPhase("done");
       toast.success(`Created "${data.name}"`);
-      nav(`/p/${data.id}/database`);
+      window.setTimeout(() => nav(`/p/${data.id}/database`), 350);
     } catch (err) {
+      clearBuildTimers();
+      setElapsedMs(Date.now() - startedAt);
       if (err?.response?.data?.code === "TIER_LIMIT_REACHED") {
+        setLogPhase("idle");
         setUpgradeOpen(true);
       } else {
-        toast.error(errMsg(err));
+        const message = errMsg(err);
+        setLogPhase("error");
+        setLogError(message);
+        toast.error(message);
       }
       setBusy(false);
     }
@@ -342,6 +400,74 @@ export default function NewProject() {
               </Button>
             </div>
           </div>
+
+          {/* Live Step-by-Step Architect Build Log */}
+          {logPhase !== "idle" && (
+            <div
+              className="rounded-lg border hairline bg-card overflow-hidden fade-up"
+              data-testid="blueprint-generation-log"
+              aria-live="polite"
+            >
+              <div className="flex items-center justify-between border-b hairline bg-muted/30 px-4 py-2.5">
+                <div className="flex items-center gap-2 font-mono text-[11px] font-medium text-foreground">
+                  <Terminal className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span>
+                    {logPhase === "running"
+                      ? "ARCHITECT PIPELINE // GENERATING BLUEPRINT"
+                      : logPhase === "done"
+                      ? "ARCHITECT PIPELINE // COMPLETE"
+                      : "ARCHITECT PIPELINE // FAILED"}
+                  </span>
+                </div>
+                <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                  {(elapsedMs / 1000).toFixed(1)}s
+                </span>
+              </div>
+
+              <div className="divide-y hairline px-4 py-1">
+                {BUILD_PIPELINE_STEPS.map((s, idx) => {
+                  const isDone = logPhase === "done" || idx < activeStepIdx;
+                  const isActive = logPhase === "running" && idx === activeStepIdx;
+                  const isFailed = logPhase === "error" && idx === activeStepIdx;
+                  return (
+                    <div
+                      key={s.id}
+                      className={`flex items-center justify-between gap-3 py-2.5 text-xs transition-opacity ${
+                        isDone || isActive || isFailed ? "opacity-100" : "opacity-40"
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="font-mono text-[10px] text-muted-foreground shrink-0">
+                          {s.code}
+                        </span>
+                        {isDone ? (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        ) : isActive ? (
+                          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-foreground" />
+                        ) : isFailed ? (
+                          <AlertCircle className="h-3.5 w-3.5 shrink-0 text-destructive" />
+                        ) : (
+                          <span className="h-3.5 w-3.5 shrink-0 rounded-full border hairline" />
+                        )}
+                        <span className={`truncate ${isActive ? "font-medium text-foreground" : "text-foreground/90"}`}>
+                          {s.label}
+                        </span>
+                      </div>
+                      <span className="hidden sm:inline shrink-0 font-mono text-[10px] text-muted-foreground">
+                        {isDone ? "done" : isActive ? s.detail : isFailed ? "error" : "queued"}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {logPhase === "error" && logError && (
+                <div className="border-t hairline bg-destructive/5 px-4 py-2.5 text-xs text-destructive font-mono">
+                  {logError}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Minimal 1-Line Templates */}
           <div className="space-y-1.5">

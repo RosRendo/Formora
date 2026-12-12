@@ -1200,7 +1200,7 @@ app.post("/api/projects", authRequired, async (req, res) => {
   }
 
   if (idea_prompt?.trim()) {
-    const quota = enforceDailyAiQuota(req, res, llm_config || null);
+    const quota = await enforceDailyAiQuota(req, res, llm_config || null);
     if (!quota.allowed) return;
   }
 

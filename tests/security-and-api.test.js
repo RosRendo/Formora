@@ -409,4 +409,18 @@ describe("Skemat Production Readiness & Security Suite", () => {
     const reloaded = await loadStateFromSqlite();
     assert.ok((reloaded.chats[projectAId] || []).length >= 2);
   });
+
+  test("POST /api/projects with idea_prompt awaits daily AI quota and returns created project", async () => {
+    const createWithPrompt = await api("/api/projects", {
+      method: "POST",
+      cookie: userBCookie,
+      body: {
+        idea_prompt: "Build a simple task tracker with users and tasks",
+        llm_config: { mode: "builtin", provider: "builtin" },
+      },
+    });
+    assert.equal(createWithPrompt.status, 200);
+    assert.ok(createWithPrompt.data.id);
+    assert.ok(createWithPrompt.data.name);
+  });
 });
