@@ -157,7 +157,7 @@ Skemat is 100% compatible with modern PaaS platforms:
    * *(Optional)* Create pricing plans for **Team Studio** ($49/mo and $490/yr).
 2. **Configure Webhook Destination:**
    * Go to **Developer &rarr; Webhooks &rarr; Create Webhook**.
-   * Set **Endpoint URL:** `https://formora-production-6e4631df.up.railway.app/api/billing/webhook/whop` (or `https://skemat.online/api/billing/webhook/whop`).
+   * Set **Endpoint URL:** `https://formora-production-36b87a30.up.railway.app/api/billing/webhook/whop` (or `https://skemat.online/api/billing/webhook/whop`).
    * Select events:
      - `membership.activated`
      - `membership.updated`
